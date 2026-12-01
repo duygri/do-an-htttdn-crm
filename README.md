@@ -169,7 +169,8 @@ cd do-an-htttdn-crm
 
 ```powershell
 psql -U postgres -c "CREATE DATABASE htttdn;"
-psql -U postgres -d htttdn -v ON_ERROR_STOP=1 -f database/schema.sql
+# Database rỗng: khởi động backend để Flyway tạo schema.
+# Database cũ: xem docs/deploy-free-demo.md trước khi chạy backend mới.
 psql -U postgres -d htttdn -v ON_ERROR_STOP=1 -f database/seed_data.sql
 ```
 
