@@ -171,12 +171,11 @@ cd do-an-htttdn-crm
 psql -U postgres -c "CREATE DATABASE htttdn;"
 # Database rỗng: khởi động backend để Flyway tạo schema.
 # Database cũ: xem docs/deploy-free-demo.md trước khi chạy backend mới.
-psql -U postgres -d htttdn -v ON_ERROR_STOP=1 -f database/seed_data.sql
 ```
 
-`schema.sql` là cấu trúc khởi tạo hiện tại; `seed_data.sql` thêm dữ liệu minh họa để demo. Không chạy seed tùy tiện trên dữ liệu thật.
+Flyway tự tạo cấu trúc từ migration V1 khi backend khởi động với database rỗng; không tạo tài khoản mẫu. `seed_data.sql` chỉ là dữ liệu minh họa lịch sử, chỉ dùng nếu chủ động chọn và chỉ sau khi Flyway hoàn tất trên database local riêng. Không chạy seed trên Neon đang dùng.
 
-Tài khoản Admin minh họa do seed tạo là `admin@shop.com`, mật khẩu mẫu được ghi trong chính script seed. Chỉ dùng tài khoản mẫu ở local, đổi mật khẩu trước khi triển khai. Đăng nhập Admin để tạo tài khoản `MANAGER` với mật khẩu riêng; **không có tài khoản Manager mặc định**. Khách có thể đăng ký trên website.
+Để tạo Admin đầu tiên, bật bootstrap với email/mật khẩu riêng theo [hướng dẫn triển khai](docs/deploy-free-demo.md), rồi tắt bootstrap sau khi tạo thành công. Đăng nhập Admin để tạo MANAGER; không có mật khẩu mặc định. Khách có thể đăng ký trên website.
 
 ### 3. Nâng cấp database đã có
 

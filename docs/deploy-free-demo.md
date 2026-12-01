@@ -45,3 +45,12 @@ Quy trình cập nhật: chạy test → push cùng nhánh dịch vụ theo dõi
 - Kiểm tra URL trực tiếp/refresh, phiên riêng ba portal, cookie HTTPS, ảnh đính kèm và các luồng CRM với dữ liệu giả. Không đặt đơn hoặc gửi email thật để test production.
 
 Render Free có thể ngủ; worker nhắc việc/email không bảo đảm chạy đúng giờ khi máy chủ ngủ. Không thay nhà cung cấp hoặc mua gói để che giới hạn này.
+
+## Kết quả xác minh — 01/12/2026
+
+- Frontend: 430 test qua và build qua, không cần VITE_SAME_ORIGIN.
+- Backend local: 487 test, không lỗi/thất bại; 15 test theo môi trường bỏ qua. Năm test Flyway được chạy riêng trên PostgreSQL 18.4 và đều qua; không có dữ liệu thật.
+- CI của bản runtime `9247c9b`: backend, frontend, docs, Docker smoke và gate đều success: https://github.com/duygri/do-an-htttdn-crm/actions/runs/46598160880 . Docker smoke dùng PostgreSQL 17, build đúng Dockerfile, kiểm tra API/SPA/auth và giữ dữ liệu sau restart.
+- Ba Vite 5173/5174/5175 cùng proxy /healthz và /api/products tới backend QA thành công. Cookie của ba vai trò giữ path riêng, local không Secure; profile prod có Secure/HttpOnly. Jar mới chỉ chứa một SQL migration V1.
+- Code local được đồng bộ từ nhánh deploy; cấu hình bí mật local và seed riêng không bị đổi hoặc đóng gói. Không tạo đơn, chuyển tiền hay gửi email thật để thử.
+- Chuyển Flyway trên Neon và deploy anhlonshop phải được kiểm tra riêng sau khi đăng nhập dashboard và hoàn thành sao lưu/preflight; kết quả trên không thay thế bước này.
