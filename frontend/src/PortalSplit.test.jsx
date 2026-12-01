@@ -8,7 +8,7 @@ vi.mock('./api',()=>({adminApi:vi.fn(),adminRefreshSession:vi.fn(),adminSignIn:v
 beforeEach(()=>{window.localStorage.removeItem('admin-sidebar-collapsed');window.localStorage.removeItem('admin-theme')});
 afterEach(()=>{cleanup();vi.resetAllMocks();vi.unstubAllEnvs()});
 it('combined deployment links stay on the current HTTPS origin', async () => {
- vi.stubEnv('VITE_SAME_ORIGIN', 'true');
+ vi.stubEnv('PROD', true);
  vi.stubEnv('VITE_MANAGER_ORIGIN', 'http://localhost:5175');
  vi.stubEnv('VITE_USER_ORIGIN', 'http://localhost:5173');
  window.history.replaceState({}, '', '/admin');

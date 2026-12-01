@@ -1,0 +1,6 @@
+# Production-only differences; activate with SPRING_PROFILES_ACTIVE=prod.
+server.forward-headers-strategy: framework
+app:
+  auth.secure-cookie: true
+  rate-limit.trust-forwarded-for: ${RATE_LIMIT_TRUST_FORWARDED_FOR:true}
+CORS_ORIGINS: ${PUBLIC_ORIGIN}

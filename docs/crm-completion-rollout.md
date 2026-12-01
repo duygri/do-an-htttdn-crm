@@ -1,3 +1,5 @@
+> Hướng dẫn migration/triển khai hiện hành: [một luồng local–Docker–Render](deploy-free-demo.md). Các SQL riêng và kết quả bên dưới là lịch sử trước Flyway.
+
 # Điểm thưởng, hỗ trợ và tồn kho màu–size
 
 ## Triển khai có kiểm soát

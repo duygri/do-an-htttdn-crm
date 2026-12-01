@@ -1,3 +1,5 @@
+> Hướng dẫn migration/triển khai hiện hành: [một luồng local–Docker–Render](deploy-free-demo.md). Các SQL riêng và kết quả bên dưới là lịch sử trước Flyway.
+
 # Hạng thành viên và ưu đãi tự động
 
 Đồng dưới 2.000.000đ (0%), Bạc từ 2.000.000đ (3%), Vàng từ 5.000.000đ (5%), Kim cương từ 10.000.000đ (10%). Tính toàn thời gian bằng tổng `total_amount` của đơn COMPLETED, chưa trừ hoàn tiền; đơn hoàn thành có đổi trả vẫn tính. Nhóm vòng đời CRM không thay đổi.

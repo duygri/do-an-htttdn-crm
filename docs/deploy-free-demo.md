@@ -1,75 +1,47 @@
-# Deploy demo miễn phí: Render + Neon
+# Một luồng triển khai: local → Docker → Render
 
-## Trạng thái và phạm vi
+Code local và production dùng chung cấu hình an toàn trong `deploy/application.yml`, migration Flyway và Dockerfile. Profile `prod` chỉ thêm cookie Secure, reverse proxy và CORS theo PUBLIC_ORIGIN. File cấu hình riêng ở backend/src/main/resources/application.yml không được đóng gói và không bị ghi đè.
 
-Cấu hình trong repo chuẩn bị một website HTTPS có cả User, Admin và Manager. Chưa có website công khai cho tới khi chủ tài khoản tạo dịch vụ và triển khai. Không dùng database local, không chạy seed chứa tài khoản mẫu, không dùng PayOS thật. Chỉ phù hợp đồ án/demo, không cam kết chạy liên tục.
+## Chạy local
 
-## 1. Chọn đúng phiên bản code
+Cần Java 21, Maven, Node 22 và PostgreSQL. Đặt DB_URL (JDBC), DB_USERNAME, DB_PASSWORD và JWT_SECRET tối thiểu 32 byte trong môi trường/IDE. Không có bí mật dự phòng; Spring Boot không tự đọc .env. Dùng khóa đã lưu an toàn, không tạo khóa mới mỗi lần khởi động.
 
-Các file Dockerfile, render.yaml, deploy/application.yml và thay đổi Java/React phải có trên cùng commit GitHub được chọn để deploy. Không deploy main cũ nếu chưa có các file này. Việc push/merge phải được anh cho phép riêng; không cần cấp quyền cho toàn bộ repository không liên quan.
+- Backend: `cd backend`, `mvn spring-boot:run` (8080, hoặc SERVER_PORT).
+- Frontend: `cd frontend`, `npm ci`, rồi chạy `npm run dev:user` (5173), `npm run dev:admin` (5174), `npm run dev:manager` (5175) ở các terminal riêng.
+- Các Vite proxy /api và /healthz tới 8080; đổi VITE_BACKEND_URL nếu backend chạy cổng khác. VITE_API_BASE_URL chỉ cần khi cố ý dùng API ngoài. Không cần VITE_SAME_ORIGIN cho build/deploy.
+- Database mới rỗng: Flyway tạo schema, không tạo khách hàng, tài khoản hoặc dữ liệu seed. Database cũ: làm đúng bước chuyển đổi bên dưới trước khi chạy backend mới.
 
-Docker chỉ copy mã Java, frontend và cấu hình deploy an toàn. File backend/src/main/resources/application.yml và frontend/.env.local bị loại khỏi image/context; không được đưa file cấu hình máy cá nhân lên dịch vụ.
+## Database và Flyway
 
-## 2. Tạo database demo mới trên Neon Free
+Nguồn schema duy nhất cho database mới là `backend/src/main/resources/db/migration/V1__baseline.sql`. SQL cũ ở database/ chỉ là tài liệu lịch sử; không chạy lại schema hoặc tất cả migration trên database có dữ liệu.
 
-1. Đăng nhập https://console.neon.tech và tạo project riêng, ví dụ `anh-lon-crm-demo`. Chọn Free, vùng gần vùng Render nếu có.
-2. Mở SQL Editor của database mới. Xác nhận đúng database demo rỗng, rồi chạy nội dung `database/schema.sql` của cùng phiên bản code. Không chạy đồng thời các migration cũ lên schema mới đã đầy đủ.
-3. Không chạy `database/seed_data.sql` vì có tài khoản/mật khẩu minh họa. Sau khi có Manager, tạo danh mục và sản phẩm giả qua giao diện. Dùng ảnh HTTPS bền vững được phép sử dụng, không dùng localhost hoặc file trên máy cá nhân.
-4. Trong Connect lấy hostname, database, username, password. Dùng kết nối trực tiếp cho schema, có thể dùng hostname pooled cho ứng dụng.
+Mỗi thay đổi mới thêm một file V2__...sql, V3__...sql... trong cùng thư mục. Không sửa migration đã phát hành. Flyway kiểm tra checksum và chạy trước Hibernate validate; không dùng ddl-auto update. Không tự repair hoặc clean. Chỉ có thêm bảng kỹ thuật flyway_schema_history.
 
-DB_URL phải là JDBC, ví dụ `jdbc:postgresql://<hostname>/<database>?sslmode=require`; không dán nguyên chuỗi `postgresql://user:password@...`. Username/password đặt thành hai biến riêng. Không gửi thông tin kết nối hoặc mật khẩu vào chat, issue hay PR.
+### Chuyển database hiện tại (một lần)
 
-## 3. Tạo Render Free Web Service
+1. Ghi nhận commit Live, sao lưu riêng và thử khôi phục bản sao; không commit backup hoặc thông tin kết nối.
+2. Kiểm tra schema đã tương ứng với bản trước Flyway (`c93a789`), bao gồm hạng khách hàng và biến thể. Nếu chưa đủ, hoàn tất nâng cấp bằng bản cũ đã kiểm chứng trước. Không baseline một schema thiếu.
+3. Thử chuyển trên bản sao. Database có dữ liệu mặc định sẽ bị từ chối nếu chưa có lịch sử Flyway; đây là cơ chế bảo vệ, không phải lỗi cần bỏ qua.
+4. Chỉ khi đã kiểm tra, đặt FLYWAY_ADOPT_EXISTING=true cho lần deploy chuyển đổi. Database được đánh dấu baseline phiên bản 1; V1 không chạy lại trên dữ liệu cũ.
+5. Xác nhận Live, dữ liệu và flyway_schema_history; gỡ cờ hoặc đặt false, khởi động lại và xác nhận không có migration chạy lại. Sau này giữ mặc định false.
 
-Đăng nhập https://dashboard.render.com bằng tài khoản của anh, kết nối đúng repo. Có thể dùng New → Blueprint với `render.yaml`, hoặc New → Web Service và chọn:
+## Deploy đúng dịch vụ đang dùng
 
-- Runtime: Docker; Dockerfile: `./Dockerfile`; build context: gốc repository.
-- Plan: **Free**, không chọn trả phí nếu Free không khả dụng.
-- Branch/commit: phiên bản đã chuẩn bị ở bước 1; tắt tự deploy để tránh thay đổi ngoài ý muốn.
-- Health check: `/healthz` (chỉ trả trạng thái ứng dụng, không kiểm tra kết nối database mỗi lượt gọi).
-- Tên dịch vụ gợi ý `anh-lon-crm-demo`; địa chỉ thực tế do Render cấp có thể khác.
+Website: https://anhlonshop.onrender.com ; Admin /admin/login ; Manager /manager/login. Không tạo lại dịch vụ cũ, không đổi tên miền hoặc nâng gói.
 
-Đặt các biến trong Environment của Render:
+Dockerfile là cách đóng gói production duy nhất. Nó build React, đóng frontend và backend vào một jar rồi chạy Java 21 bằng user không có quyền root. Render cấp PORT; image kích hoạt profile prod. Khóa và kết nối Neon SSL vẫn lấy từ Environment của dịch vụ, không từ repo.
 
-| Biến | Giá trị |
-| --- | --- |
-| DB_URL | JDBC Neon có SSL như bước 2 |
-| DB_USERNAME | Username Neon |
-| DB_PASSWORD | Mật khẩu Neon, nhập riêng trong dashboard |
-| JWT_SECRET | Khóa ngẫu nhiên riêng tối thiểu 32 byte; Blueprint có thể sinh tự động |
-| PUBLIC_ORIGIN | Chính xác URL HTTPS Render cấp, không có dấu `/` cuối |
-| BOOTSTRAP_ADMIN_ENABLED | `true` chỉ cho lần khởi tạo database mới |
-| BOOTSTRAP_ADMIN_EMAIL | Email riêng của anh cho tài khoản admin |
-| BOOTSTRAP_ADMIN_PASSWORD | Mật khẩu riêng 16 ký tự trở lên, tối đa 72 byte UTF-8 |
+Biến bắt buộc: DB_URL (Neon JDBC với sslmode=require), DB_USERNAME, DB_PASSWORD, JWT_SECRET, PUBLIC_ORIGIN=https://anhlonshop.onrender.com. Giữ nguyên cấu hình Brevo/Cloudinary và các cờ vận hành hiện có. PayOS chỉ hoạt động khi được cấu hình PAYOS_CLIENT_ID, PAYOS_API_KEY, PAYOS_CHECKSUM_KEY; không thêm khóa thật để thử. Tự hủy PayOS và khôi phục mật khẩu development mặc định tắt.
 
-Render cấp `PORT` tự động; không cần dùng 5173/5174/5175 trên website. Nếu URL thật khác tên dự kiến, sửa PUBLIC_ORIGIN và redeploy. Không để giá trị mẫu có dấu `<...>` trong môi trường.
+Database mới có thể bật BOOTSTRAP_ADMIN_ENABLED và nhập BOOTSTRAP_ADMIN_EMAIL/BOOTSTRAP_ADMIN_PASSWORD riêng (ít nhất 16 ký tự, tối đa 72 byte UTF-8). Sau khi tạo được Admin, tắt cờ và gỡ mật khẩu bootstrap. Không có mật khẩu mặc định, không reset tài khoản hiện có.
 
-Khởi tạo admin chỉ hoạt động khi bật rõ ràng và database chưa có ADMIN; không đổi mật khẩu hoặc quyền tài khoản hiện có. Sau lần deploy đầu thành công, **xóa BOOTSTRAP_ADMIN_PASSWORD, BOOTSTRAP_ADMIN_EMAIL và đặt BOOTSTRAP_ADMIN_ENABLED=false**, rồi redeploy. Không chạy hai lần deploy khởi tạo cùng lúc. Đăng nhập Admin để tạo MANAGER với mật khẩu riêng; không có mật khẩu Manager mặc định.
+Quy trình cập nhật: chạy test → push cùng nhánh dịch vụ theo dõi → chờ CI qua → Deploy latest commit → xác nhận đúng commit Live và /healthz. Với thay đổi schema, chuẩn bị backup và kiểm tra tương thích trước. Không tự rollback/xóa bảng hoặc lịch sử; chỉ quay lại ứng dụng tương thích nếu cần.
 
-## 4. Địa chỉ và kiểm tra sau deploy
+## Kiểm tra
 
-- User: `https://<dia-chi-render>/`
-- Admin: `/admin/login`
-- Manager: `/manager/login`
-- Kiểm tra hoạt động: `/healthz`
+- Backend: `mvn test -q`; frontend: `npm test`, `npm run build`.
+- CI thêm PostgreSQL thực cho Flyway: database mới, baseline rõ ràng, checksum sai, migration lỗi rollback và từ chối database không xác định.
+- `bash scripts/check-image.sh` cần Docker: build đúng image, chạy với PostgreSQL riêng, kiểm tra trang ba portal/API và restart giữ dữ liệu. Script chỉ xóa các container/network thử do nó tạo.
+- Kiểm tra URL trực tiếp/refresh, phiên riêng ba portal, cookie HTTPS, ảnh đính kèm và các luồng CRM với dữ liệu giả. Không đặt đơn hoặc gửi email thật để test production.
 
-Kiểm tra đăng nhập/refresh/đăng xuất của ba vai trò trong cùng trình duyệt, bảo đảm không dùng lẫn phiên. Mở trực tiếp và refresh `/san-pham`, `/san-pham/{id}`, `/don-hang`, `/tai-khoan`, trang Admin/Manager. API không tồn tại và asset thiếu phải trả lỗi, không trả HTML trang chủ.
-
-Tạo customer và sản phẩm giả, thử giỏ → COD → xử lý đơn → hồ sơ/báo cáo; không tạo giao dịch thanh toán thật. PayOS bị vô hiệu do cấu hình deploy để trống khóa, API tạo QR sẽ báo chưa cấu hình. Tự hủy PayOS và khôi phục mật khẩu development bị tắt.
-
-Kiểm tra màn hình 390px/768px/1440px, sáng/tối, các liên kết sang portal, không còn request localhost, cookie refresh có Secure/HttpOnly và đúng path riêng từng vai trò. Redeploy rồi xác minh dữ liệu demo còn trên Neon.
-
-## 5. Giới hạn và vận hành
-
-- Render Free ngủ khi không có lưu lượng theo chính sách gói. Lần mở đầu có thể chậm hoặc timeout; chờ rồi thử lại, không tự coi lỗi mạng là mất phiên.
-- Scheduler nhắc việc không chạy khi server ngủ; không cam kết thông báo đúng phút. Polling trang Manager đang mở tiêu thụ tài nguyên; đóng tab khi không dùng, không tạo công cụ ping để né giới hạn miễn phí.
-- Neon có hạn mức compute/storage/network; theo dõi dashboard. Không tự nâng gói hoặc thêm thông tin thanh toán để giải quyết hạn mức.
-- Ổ đĩa Render không bền vững: không lưu dữ liệu/ảnh tải lên ở đó. Chức năng sản phẩm hiện dùng URL ảnh; không bổ sung upload trong đợt này.
-- Trước khi đổi schema, export database demo bằng pg_dump qua SSL và giữ bản sao riêng, không commit dump. Schema mới không phải bản backup. Chọn lại commit trước trong Render khi rollback ứng dụng; không tự chạy ngược migration.
-- Đổi JWT_SECRET làm phiên cũ mất hiệu lực. Không ghi bí mật vào log hoặc chia sẻ ảnh phần Environment.
-
-## Kiểm tra local
-
-Chạy `mvn test -q` trong backend và `npm test`, `npm run build` trong frontend. Khi Docker Desktop đã chạy, tại gốc repo dùng `docker build -t anh-lon-crm-demo .` để kiểm tra image; truyền biến môi trường bằng công cụ riêng, không ghi bí mật vào lệnh chia sẻ. Chưa kết luận deploy thành công chỉ từ việc build local.
-
-Tài liệu nền tảng: https://render.com/docs/free, https://render.com/docs/blueprint-spec, https://neon.com/docs/introduction/plans, https://neon.com/docs/connect/connect-from-any-app.
+Render Free có thể ngủ; worker nhắc việc/email không bảo đảm chạy đúng giờ khi máy chủ ngủ. Không thay nhà cung cấp hoặc mua gói để che giới hạn này.

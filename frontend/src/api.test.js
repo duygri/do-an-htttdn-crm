@@ -3,8 +3,7 @@ beforeEach(() => { vi.resetModules(); vi.stubEnv('VITE_API_BASE_URL', ''); vi.st
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 const response = (status, body) => ({ ok: status < 400, status, json: async () => body, text: async () => body === undefined ? '' : JSON.stringify(body) });
 it('uses same-origin API paths in the combined deployment for every portal', async () => {
-  vi.stubEnv('VITE_SAME_ORIGIN', 'true');
-  vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8080');
+  vi.stubEnv('VITE_API_BASE_URL', '');
   const { api, adminApi } = await import('./api');
   const { adminApi: managerApi } = await import('./manager-api');
   fetch.mockResolvedValue(response(200, []));
@@ -26,12 +25,12 @@ it('uses the configured backend origin for all three portals', async () => {
     'http://localhost:8082/api/manager/products',
   ]);
 });
-it('uses port 8080 and preserves structured API errors', async () => {
+it('uses relative paths and preserves structured API errors', async () => {
   const { api, endpoints } = await import('./api');
   expect(endpoints.orders({ page: 2, size: 8, tab: 'TO_PAY', keyword: 'mã áo' })).toBe('/api/orders?page=2&size=8&tab=TO_PAY&keyword=m%C3%A3+%C3%A1o');
   fetch.mockResolvedValue(response(409, { message: 'Hết hàng', code: 'OUT_OF_STOCK' }));
   await expect(api('/api/orders')).rejects.toMatchObject({ status:409, code:'OUT_OF_STOCK' });
-  expect(fetch.mock.calls[0][0]).toBe('http://localhost:8080/api/orders');
+  expect(fetch.mock.calls[0][0]).toBe('/api/orders');
 });
 it('does not treat network failure during refresh as logout or discard token', async () => {
   const { signIn, refreshSession, api } = await import('./api');

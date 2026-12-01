@@ -2,9 +2,9 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, codex/free-demo-deployment]
   push:
-    branches: [main]
+    branches: [main, codex/free-demo-deployment]
   workflow_dispatch:
 
 permissions:
@@ -32,6 +32,11 @@ jobs:
           filters: |
             # Workflow-file changes intentionally fan out all domains.
             backend:
+              - 'Dockerfile'
+              - 'render.yaml'
+              - 'scripts/check-image.sh'
+              - '.dockerignore'
+              - 'deploy/**'
               - 'backend/**'
               - 'database/**'
               - 'tests/**'
@@ -51,6 +56,17 @@ jobs:
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: qa-only
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      CRM_FLYWAY_QA_URL: jdbc:postgresql://localhost:5432/crm_qa_ci_
+      CRM_FLYWAY_QA_USER: postgres
+      CRM_FLYWAY_QA_PASSWORD: qa-only
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
@@ -63,6 +79,12 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+
+      - name: Create disposable migration databases
+        run: |
+          for suffix in fresh legacy unknown; do
+            docker exec "${{ job.services.postgres.id }}" createdb -U postgres "crm_qa_ci_$suffix"
+          done
 
       - name: Build and test backend
         working-directory: backend
@@ -81,84 +103,34 @@ jobs:
           fetch-depth: 1
 
       - name: Set up Node.js 22
-        if: hashFiles('frontend/package.json') != '' && hashFiles('frontend/package-lock.json') != ''
         uses: actions/setup-node@v6
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Require frontend lockfile
-        if: hashFiles('frontend/package.json') != ''
-        working-directory: frontend
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ ! -f package-lock.json ]]; then
-            echo "frontend/package.json exists but frontend/package-lock.json is absent; commit the lockfile and use npm ci." >&2
-            exit 1
-          fi
-
       - name: Install frontend dependencies from lockfile
-        if: hashFiles('frontend/package.json') != '' && hashFiles('frontend/package-lock.json') != ''
         working-directory: frontend
         run: npm ci
 
-      - name: Lint frontend
-        if: hashFiles('frontend/package.json') != ''
+      - name: Test frontend
         working-directory: frontend
-        env:
-          NPM_SCRIPT: lint
-        run: |
-          node <<'NODE'
-          const fs = require('node:fs');
-          const { spawnSync } = require('node:child_process');
-
-          const script = process.env.NPM_SCRIPT;
-          const packageJson = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-          if (!Object.prototype.hasOwnProperty.call(packageJson.scripts ?? {}, script)) {
-            console.log(`${script} not configured; skipped`);
-            process.exit(0);
-          }
-
-          const result = spawnSync('npm', ['run', script], { stdio: 'inherit' });
-          process.exit(result.status ?? 1);
-          NODE
-
-      - name: Type-check frontend
-        if: hashFiles('frontend/package.json') != ''
-        working-directory: frontend
-        env:
-          NPM_SCRIPT: typecheck
-        run: |
-          node <<'NODE'
-          const fs = require('node:fs');
-          const { spawnSync } = require('node:child_process');
-
-          const script = process.env.NPM_SCRIPT;
-          const packageJson = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-          if (!Object.prototype.hasOwnProperty.call(packageJson.scripts ?? {}, script)) {
-            console.log(`${script} not configured; skipped`);
-            process.exit(0);
-          }
-
-          const result = spawnSync('npm', ['run', script], { stdio: 'inherit' });
-          process.exit(result.status ?? 1);
-          NODE
+        run: npm test
 
       - name: Build frontend
-        if: hashFiles('frontend/package.json') != ''
         working-directory: frontend
         run: npm run build
 
-      - name: Validate frontend placeholder
-        if: hashFiles('frontend/package.json') == ''
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -f frontend/README.md
-          test -d frontend/src
-          echo "Frontend toolchain is not present; placeholder README and src directory are valid."
+  image-check:
+    name: Deploy / Docker smoke
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true'
+    needs: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: Verify deployable image and database restart
+        run: bash scripts/check-image.sh
 
   docs-check:
     name: Docs / lint
@@ -265,7 +237,7 @@ jobs:
   gate:
     name: CI / gate
     if: always()
-    needs: [changes, be-check, fe-check, docs-check]
+    needs: [changes, be-check, fe-check, docs-check, image-check]
     runs-on: ubuntu-latest
     steps:
       - name: Validate required job results
@@ -274,11 +246,12 @@ jobs:
           BE_RESULT: ${{ needs.be-check.result }}
           FE_RESULT: ${{ needs.fe-check.result }}
           DOCS_RESULT: ${{ needs.docs-check.result }}
+          IMAGE_RESULT: ${{ needs.image-check.result }}
         shell: bash
         run: |
           set -euo pipefail
           # Result matrix: success/skipped pass; failure/cancelled/anything else fail.
-          for result in "$CHANGES_RESULT" "$BE_RESULT" "$FE_RESULT" "$DOCS_RESULT"; do
+          for result in "$CHANGES_RESULT" "$BE_RESULT" "$FE_RESULT" "$DOCS_RESULT" "$IMAGE_RESULT"; do
             case "$result" in
               success|skipped)
                 ;;

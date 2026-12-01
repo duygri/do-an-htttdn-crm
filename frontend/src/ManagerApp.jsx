@@ -1,3 +1,4 @@
+import {portalOrigin} from './runtime-config';
 import {MembershipBadge} from './MembershipCard';
 import {VariantWorkspaceDialog} from './ManagerVariants';
 import { hasReturn, showReturn, displayOrderLabel, returnLabel } from './order-display';
@@ -205,7 +206,7 @@ const formatDate = (value) =>
         timeStyle: "short",
       })
     : "—";
-const userOrigin = import.meta.env.VITE_SAME_ORIGIN === 'true' ? window.location.origin : (import.meta.env.VITE_USER_ORIGIN || "http://localhost:5173");
+const userOrigin = portalOrigin('user');
 export const normalizeAdminPath = (value) => {
   if (value === "/manager/login") return value;
   if (/^\/manager\/users\/[^/]+$/.test(value)) return value;

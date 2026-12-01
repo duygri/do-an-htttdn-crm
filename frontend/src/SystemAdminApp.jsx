@@ -1,3 +1,4 @@
+import {portalOrigin} from './runtime-config';
 import React, { useEffect, useState } from 'react';
 import { adminApi, adminRefreshSession, adminSignIn, adminSignOut } from './api';
 import InternalDirectory from './InternalDirectory';
@@ -77,8 +78,8 @@ const writeStorage = (key, value) => {
 };
 
 export default function SystemAdminApp() {
-  const managerUrl = `${(import.meta.env.VITE_SAME_ORIGIN === 'true' ? window.location.origin : (import.meta.env.VITE_MANAGER_ORIGIN || 'http://localhost:5175')).replace(/\/+$/, '')}/manager`;
-  const storefrontUrl = `${(import.meta.env.VITE_SAME_ORIGIN === 'true' ? window.location.origin : (import.meta.env.VITE_USER_ORIGIN || 'http://localhost:5173')).replace(/\/+$/, '')}/`;
+  const managerUrl = `${portalOrigin('manager')}/manager`;
+  const storefrontUrl = `${portalOrigin('user')}/`;
   const [path, setPath] = useState(window.location.pathname);
   const [session, setSession] = useState(null);
   const [checking, setChecking] = useState(true);

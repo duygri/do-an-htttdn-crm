@@ -145,7 +145,7 @@ Luồng chung: **Ba portal React → REST API Spring Boot → PostgreSQL**. PayO
 ```text
 backend/               Ứng dụng Spring Boot, REST API và test backend
 frontend/              Ba portal React, API client, CSS và test frontend
-database/              Schema, dữ liệu mẫu, migration và tài liệu database
+database/              SQL lịch sử và dữ liệu mẫu (không tự chạy khi deploy)
 docs/                  Yêu cầu, thiết kế, sơ đồ và hướng dẫn chức năng CRM
 tests/                 Tài liệu/kịch bản kiểm thử bổ sung
 .github/workflows/     Quy trình CI và kiểm tra mã nguồn
@@ -179,7 +179,7 @@ Tài khoản Admin minh họa do seed tạo là `admin@shop.com`, mật khẩu m
 
 ### 3. Nâng cấp database đã có
 
-Sao lưu, xác định phiên bản schema đã triển khai và đọc migration liên quan trước khi thực hiện. Không thay việc nâng cấp bằng cách xóa database hoặc chạy lại mọi script. Các nhóm migration có trong repository:
+Sao lưu, xác định phiên bản schema đã triển khai và đọc migration liên quan trước khi thực hiện. Không thay việc nâng cấp bằng cách xóa database hoặc chạy lại mọi script. Các nhóm SQL lịch sử được giữ để đối chiếu (không phải hướng dẫn chạy trên phiên bản mới):
 
 | Nhóm chức năng | Script |
 | --- | --- |
@@ -208,7 +208,7 @@ $env:JWT_SECRET=[Convert]::ToBase64String([System.Security.Cryptography.RandomNu
 mvn spring-boot:run
 ```
 
-Lệnh trên giả định đã chạy schema/migration phù hợp. Mặc định `ddl-auto: validate` kiểm tra schema và không tự sửa database; thiếu cột/bảng phải áp dụng migration phù hợp trước khi khởi động. Không chuyển sang `update` để bỏ qua lỗi này.
+Maven dùng cấu hình an toàn chung trong deploy/; file YAML riêng local không được đóng gói. Flyway tự khởi tạo database rỗng; database cũ phải được kiểm tra và chuyển baseline theo [hướng dẫn triển khai](docs/deploy-free-demo.md). Hibernate `validate` kiểm tra schema sau Flyway; không chạy lại các SQL lịch sử để bỏ qua lỗi. Không chuyển sang `update` để bỏ qua lỗi này.
 
 `DB_PASSWORD` và `JWT_SECRET` là bắt buộc, không có bí mật dự phòng. JWT secret phải có ít nhất 32 byte UTF-8, không dùng khóa mẫu. Ví dụ tạo khóa trên dùng PowerShell 7; hãy lưu khóa an toàn để tái sử dụng khi khởi động, không tạo lại mỗi lần chạy. Có thể đặt biến trong cấu hình chạy IDE. Spring Boot **không tự nạp `.env`**.
 
@@ -228,17 +228,17 @@ npm ci
 Trong ba terminal riêng, từ thư mục `frontend`:
 
 ```powershell
-$env:VITE_API_BASE_URL='http://localhost:8080'
+# Vite đã proxy /api tới localhost:8080; không cần VITE_API_BASE_URL
 npm run dev:user
 ```
 
 ```powershell
-$env:VITE_API_BASE_URL='http://localhost:8080'
+# Vite đã proxy /api tới localhost:8080; không cần VITE_API_BASE_URL
 npm run dev:admin
 ```
 
 ```powershell
-$env:VITE_API_BASE_URL='http://localhost:8080'
+# Vite đã proxy /api tới localhost:8080; không cần VITE_API_BASE_URL
 npm run dev:manager
 ```
 
